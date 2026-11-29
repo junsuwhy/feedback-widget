@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>訂單管理｜feedback-widget 範例</title>
+<style>
+  :root { color-scheme: light; --ink: #1c1f26; --muted: #5b6270; --line: #dfe2e8; --brand: #0f6b5c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.6 system-ui, -apple-system, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; color: var(--ink); background: #f6f7f9; }
+  header { background: var(--brand); color: #fff; padding: 14px 28px; display: flex; align-items: center; gap: 24px; }
+  header strong { font-size: 17px; }
+  header nav { display: flex; gap: 18px; font-size: 14px; opacity: .9; }
+  main { max-width: 1040px; margin: 28px auto; padding: 0 28px; display: grid; gap: 24px; }
+  h1 { font-size: 22px; margin: 0; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; background: #e3f4ef; color: #0b5548; }
+  .badge.wait { background: #fff1d6; color: #7a4a00; }
+  form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-items: end; }
+  label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+  input, select { font: inherit; padding: 8px 10px; border: 1px solid #b8bdc8; border-radius: 6px; }
+  button.primary { font: inherit; padding: 9px 16px; border: 0; border-radius: 6px; background: var(--brand); color: #fff; cursor: pointer; }
+  .note { color: var(--muted); font-size: 13px; margin: 0; }
+  .filler { height: 900px; display: grid; place-items: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <strong>範例工作室後台</strong>
+  <nav><span>訂單</span><span>課程</span><span>會員</span><span>報表</span></nav>
+</header>
+<main>
+  <h1>訂單管理</h1>
+
+  <section class="card">
+    <form onsubmit="return false">
+      <label>姓名 <input value="王小明"></label>
+      <label>電話（加了 data-feedback-mask，擷圖時會留白）
+        <input value="0912-345-678" data-feedback-mask>
+      </label>
+      <label>密碼（password 欄位預設會留白） <input type="password" value="hunter2"></label>
+      <label>上課日期 <input type="date" value="2026-12-05"></label>
+      <label>方案 <select><option>單堂體驗</option><option>十堂課程</option></select></label>
+      <button class="primary" type="button" onclick="console.error(new Error('儲存失敗：示範用的錯誤'))">儲存（會產生一筆 console error）</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <table>
+      <thead><tr><th>訂單編號</th><th>會員</th><th>方案</th><th>金額</th><th>狀態</th></tr></thead>
+      <tbody>
+        <tr><td>#20261127-012</td><td>王小明</td><td>十堂課程</td><td>NT$ 12,000</td><td><span class="badge">已付款</span></td></tr>
+        <tr><td>#20261127-011</td><td>陳怡君</td><td>單堂體驗</td><td>NT$ 800</td><td><span class="badge wait">待付款</span></td></tr>
+        <tr><td>#20261126-034</td><td>林志豪</td><td>十堂課程</td><td>NT$ 12,000</td><td><span class="badge">已付款</span></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card" data-feedback-ignore>
+    <p class="note">這一塊加了 <code>data-feedback-ignore</code>，不會出現在擷圖裡。</p>
+  </section>
+
+  <p class="note">右下角的按鈕就是 feedback-widget。往下捲再按，擷到的是目前看到的範圍。</p>
+  <div class="filler">（撐高頁面，用來測試捲動後擷圖）</div>
+</main>
+
+<script src="/widget.js" defer></script>
+<script>
+  addEventListener('DOMContentLoaded', () => {
+    // 這個範例的後端和頁面同源，也沒有驗證；實際整合方式見 SPEC.md §13
+    FeedbackWidget.init({
+      endpoint: '/',
+      release: 'v2026.11.0',
+      onSubmitted: (result) => console.log('已送出', result),
+    })
+  })
+</script>
+</body>
+</html>

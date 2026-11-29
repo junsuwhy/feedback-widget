@@ -1,0 +1,27 @@
+{
+    "name": "feedback-widget/core",
+    "description": "feedback-widget 的框架無關 PHP 核心：輸入驗證、GitHub 附件上傳與開單、issue 格式、token 簽發",
+    "type": "library",
+    "version": "0.1.0",
+    "license": "MIT",
+    "require": {
+        "php": "^8.2",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0",
+        "psr/http-message": "^1.1 || ^2.0"
+    },
+    "require-dev": {
+        "nyholm/psr7": "^1.8",
+        "phpunit/phpunit": "^11.0 || ^12.0"
+    },
+    "autoload": {
+        "psr-4": { "FeedbackWidget\\Core\\": "src/" }
+    },
+    "autoload-dev": {
+        "psr-4": { "FeedbackWidget\\Core\\Tests\\": "tests/" }
+    },
+    "config": { "sort-packages": true },
+    "minimum-stability": "stable"
+}

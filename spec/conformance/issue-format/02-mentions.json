@@ -1,0 +1,71 @@
+{
+  "name": "@mention 跳脫：標題、描述、回報人、頁面標題",
+  "input": {
+    "id": "01JD3K8Q9ZX5V7T2M4N6P8R0A2",
+    "site": {
+      "site": "example-studio",
+      "labels": [
+        "feedback"
+      ],
+      "titlePrefix": true,
+      "showReporterEmail": false,
+      "issueLocale": "zh-TW",
+      "types": [
+        {
+          "id": "bug",
+          "label": {
+            "zh-TW": "錯誤",
+            "en": "Bug"
+          },
+          "githubLabel": "bug"
+        },
+        {
+          "id": "change",
+          "label": {
+            "zh-TW": "修改需求",
+            "en": "Change request"
+          },
+          "githubLabel": "enhancement"
+        },
+        {
+          "id": "other",
+          "label": {
+            "zh-TW": "其他",
+            "en": "Other"
+          }
+        }
+      ]
+    },
+    "reporter": {
+      "id": "@root",
+      "name": "@boss",
+      "email": null
+    },
+    "imageUrl": "https://github.com/user-attachments/assets/1b2c3d4e-0000-4000-8000-000000000002",
+    "payload": {
+      "title": "請 @john 看一下 @admin-team 的設定",
+      "description": "cc @octocat、@org/team\n信箱 foo@example.com 也會被處理；單獨的 @ 或 @ 後面接中文（@小明）不動。",
+      "type": "other",
+      "consent": true,
+      "source": "capture",
+      "page": {
+        "url": "https://www.example-studio.tw/@me",
+        "title": "@home 首頁",
+        "referrer": ""
+      },
+      "env": {},
+      "consoleErrors": [
+        {
+          "message": "Error: @someone is not defined"
+        }
+      ]
+    }
+  },
+  "expected": {
+    "title": "[其他] 請 @\u200bjohn 看一下 @\u200badmin-team 的設定",
+    "labels": [
+      "feedback"
+    ],
+    "body": "cc @\u200boctocat、@\u200borg/team\n信箱 foo@\u200bexample.com 也會被處理；單獨的 @ 或 @ 後面接中文（@小明）不動。\n\n![screenshot](https://github.com/user-attachments/assets/1b2c3d4e-0000-4000-8000-000000000002)\n\n**回報人**：@\u200bboss（id: @\u200broot）\n**頁面**：[@\u200bhome 首頁](https://www.example-studio.tw/@me)\n\n<details>\n<summary>環境資料</summary>\n\n| 項目 | 值 |\n| --- | --- |\n| 來源 | 擷圖 |\n\n</details>\n\n<details>\n<summary>Console errors（1）</summary>\n\n```text\nError: @someone is not defined\n```\n\n</details>\n\n<!-- feedback-widget: {\"id\":\"01JD3K8Q9ZX5V7T2M4N6P8R0A2\",\"site\":\"example-studio\"} -->"
+  }
+}

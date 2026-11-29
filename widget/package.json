@@ -1,0 +1,21 @@
+{
+  "name": "@feedback-widget/widget",
+  "version": "0.1.0",
+  "private": true,
+  "description": "feedback-widget 瀏覽器端：loader（浮動按鈕）與 editor（擷圖、標註、表單）",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:sync": "node build.mjs --sync",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "node test/e2e.mjs"
+  },
+  "devDependencies": {
+    "@markerjs/markerjs3": "^3.10.0",
+    "@zumer/snapdom": "^3.8.3",
+    "esbuild": "^0.28.2",
+    "html-to-image": "^1.11.13",
+    "playwright-core": "^1.65.1",
+    "typescript": "^7.0.2"
+  }
+}

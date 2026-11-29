@@ -1,0 +1,86 @@
+{
+  "name": "表格內的 |、換行、<>、反斜線；頁面連結與回報人的跳脫",
+  "input": {
+    "id": "01JD3K8Q9ZX5V7T2M4N6P8R0A3",
+    "site": {
+      "site": "example-studio",
+      "labels": [
+        "feedback"
+      ],
+      "titlePrefix": true,
+      "showReporterEmail": false,
+      "issueLocale": "zh-TW",
+      "types": [
+        {
+          "id": "bug",
+          "label": {
+            "zh-TW": "錯誤",
+            "en": "Bug"
+          },
+          "githubLabel": "bug"
+        },
+        {
+          "id": "change",
+          "label": {
+            "zh-TW": "修改需求",
+            "en": "Change request"
+          },
+          "githubLabel": "enhancement"
+        },
+        {
+          "id": "other",
+          "label": {
+            "zh-TW": "其他",
+            "en": "Other"
+          }
+        }
+      ]
+    },
+    "reporter": {
+      "id": "7",
+      "name": "王<b>小明</b>\n二號",
+      "email": null
+    },
+    "imageUrl": "https://github.com/user-attachments/assets/1b2c3d4e-0000-4000-8000-000000000003",
+    "payload": {
+      "title": "表格  跳脫\n測試",
+      "description": "描述裡的 | 與 <b>HTML</b> 原樣保留。",
+      "type": "bug",
+      "consent": true,
+      "source": "capture",
+      "page": {
+        "url": "https://example.com/a (b)?q=<x>&r=\"y\"",
+        "title": "A [b] <c> | d\\e",
+        "referrer": ""
+      },
+      "env": {
+        "userAgent": "Mozilla `x` | y\n<z>",
+        "browser": {
+          "name": "Weird|Browser",
+          "version": "<1>"
+        },
+        "os": {
+          "name": "My\\OS",
+          "version": ""
+        },
+        "viewport": {
+          "width": 800,
+          "height": 600
+        },
+        "language": "zh-TW\nen",
+        "timezone": "Asia|Taipei"
+      },
+      "release": "v1|2 <beta>\nline2",
+      "consoleErrors": [],
+      "widgetVersion": "0.1.0"
+    }
+  },
+  "expected": {
+    "title": "[錯誤] 表格 跳脫 測試",
+    "labels": [
+      "feedback",
+      "bug"
+    ],
+    "body": "描述裡的 | 與 <b>HTML</b> 原樣保留。\n\n![screenshot](https://github.com/user-attachments/assets/1b2c3d4e-0000-4000-8000-000000000003)\n\n**回報人**：王&lt;b&gt;小明&lt;/b&gt; 二號（id: 7）\n**頁面**：[A \\[b\\] &lt;c&gt; | d\\\\e](https://example.com/a%20%28b%29?q=%3Cx%3E&r=%22y%22)\n\n<details>\n<summary>環境資料</summary>\n\n| 項目 | 值 |\n| --- | --- |\n| 瀏覽器 | Weird\\|Browser &lt;1&gt; |\n| 作業系統 | My\\\\OS |\n| Viewport | 800×600 |\n| 語言／時區 | zh-TW en／Asia\\|Taipei |\n| 版本 | v1\\|2 &lt;beta&gt; line2 |\n| User-Agent | `Mozilla 'x' \\| y <z>` |\n| 來源 | 擷圖（widget 0.1.0） |\n\n</details>\n\n<!-- feedback-widget: {\"id\":\"01JD3K8Q9ZX5V7T2M4N6P8R0A3\",\"site\":\"example-studio\"} -->"
+  }
+}

@@ -1,0 +1,21 @@
+# 範例站（workbench）用的設定：vendor/bin/testbench serve 會讀這個檔。
+providers:
+  - FeedbackWidget\Laravel\FeedbackWidgetServiceProvider
+  - Workbench\App\Providers\WorkbenchServiceProvider
+
+env:
+  - APP_NAME="feedback-widget 範例站"
+  - APP_KEY=base64:Zm9yLXRlc3Rpbmctb25seS0zMi1ieXRlcy1rZXkhISE=
+  - APP_DEBUG=true
+  - APP_LOCALE=zh_TW
+  - DB_CONNECTION=sqlite
+  - SESSION_DRIVER=file
+  - CACHE_STORE=file
+  - FEEDBACK_SITE=workbench
+  - FEEDBACK_RELEASE=workbench-dev
+
+workbench:
+  install: false
+  build:
+    - create-sqlite-db
+    - migrate:fresh

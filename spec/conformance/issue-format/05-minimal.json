@@ -1,0 +1,62 @@
+{
+  "name": "最少欄位：無描述、無 release、無 console error、無環境資料、無頁面標題",
+  "input": {
+    "id": "01JD3K8Q9ZX5V7T2M4N6P8R0A5",
+    "site": {
+      "site": "example-studio",
+      "labels": [
+        "feedback"
+      ],
+      "titlePrefix": true,
+      "showReporterEmail": false,
+      "issueLocale": "zh-TW",
+      "types": [
+        {
+          "id": "bug",
+          "label": {
+            "zh-TW": "錯誤",
+            "en": "Bug"
+          },
+          "githubLabel": "bug"
+        },
+        {
+          "id": "change",
+          "label": {
+            "zh-TW": "修改需求",
+            "en": "Change request"
+          },
+          "githubLabel": "enhancement"
+        },
+        {
+          "id": "other",
+          "label": {
+            "zh-TW": "其他",
+            "en": "Other"
+          }
+        }
+      ]
+    },
+    "reporter": {
+      "id": "7",
+      "name": "Admin",
+      "email": null
+    },
+    "imageUrl": "https://github.com/user-attachments/assets/1b2c3d4e-0000-4000-8000-000000000005",
+    "payload": {
+      "title": "首頁圖片破圖",
+      "type": "bug",
+      "consent": true,
+      "page": {
+        "url": "https://www.example-studio.tw/"
+      }
+    }
+  },
+  "expected": {
+    "title": "[錯誤] 首頁圖片破圖",
+    "labels": [
+      "feedback",
+      "bug"
+    ],
+    "body": "![screenshot](https://github.com/user-attachments/assets/1b2c3d4e-0000-4000-8000-000000000005)\n\n**回報人**：Admin（id: 7）\n**頁面**：[https://www.example-studio.tw/](https://www.example-studio.tw/)\n\n<details>\n<summary>環境資料</summary>\n\n| 項目 | 值 |\n| --- | --- |\n| 來源 | 擷圖 |\n\n</details>\n\n<!-- feedback-widget: {\"id\":\"01JD3K8Q9ZX5V7T2M4N6P8R0A5\",\"site\":\"example-studio\"} -->"
+  }
+}
