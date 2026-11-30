@@ -211,6 +211,8 @@ try {
       window.__tokens = 0
       FeedbackWidget.init({ endpoint: '/', getToken: async () => 'tok-' + ++window.__tokens })
     })
+    // 上一段的光箱還開著就重新 init：舊的光箱移除，頁面捲動鎖要解開
+    check('光箱開著時重新 init 會解除捲動鎖', (await dialog.count()) === 0 && (await page.evaluate(() => document.documentElement.style.overflow)) !== 'hidden')
     await fab.click()
     await dialog.waitFor()
     const lastImage = (await received()).last.image.file
@@ -226,6 +228,81 @@ try {
     check('上傳圖片時 payload.source = upload', last.payload.source === 'upload')
     const tokens = await page.evaluate(() => window.__tokens)
     check('401 之後重取 token 並重送成功', last.headers.authorization === `Bearer tok-${tokens}` && tokens >= 3, `getToken 呼叫 ${tokens} 次，最後帶 ${last.headers.authorization}`)
+    await page.locator('feedback-widget .done button').click()
+    await dialog.waitFor({ state: 'detached' })
+
+    // ---- 不顯示浮動按鈕，由宿主的選單項目開啟；先選圖片來源；只存在本站（沒有 issue）
+    const post = (path, body) => fetch(base + path, { method: 'POST', body: body ? JSON.stringify(body) : undefined })
+    await post('/_config', { imageSource: 'ask' })
+    await post('/_mode?local=1')
+    await page.evaluate(() => FeedbackWidget.init({ endpoint: '/', trigger: 'none' }))
+    check('trigger = none 時沒有浮動按鈕', !(await fab.isVisible()))
+    const menu = page.locator('header [data-feedback-open]')
+    const choices = page.locator('feedback-widget .choices')
+
+    await menu.click()
+    await choices.waitFor()
+    check('選單項目開啟後先問圖片來源', (await choices.locator('.choice').count()) === 2)
+    check('還沒選來源前不顯示標註光箱', (await dialog.count()) === 0)
+    check('光箱出現後「準備中」提示就收掉', !(await page.locator('feedback-widget .tip').isVisible()))
+    await page.waitForTimeout(300)
+    await page.screenshot({ path: join(shots, '6-choose-source.png') })
+    await page.keyboard.press('Escape')
+    await choices.waitFor({ state: 'detached' })
+    check('選來源時按 Esc 會關閉', (await page.evaluate(() => document.documentElement.style.overflow)) !== 'hidden')
+    check('關閉後焦點回到選單項目', await menu.evaluate((el) => document.activeElement === el))
+
+    // 選「擷取目前畫面」
+    await menu.click()
+    await choices.locator('[data-source=capture]').click()
+    await dialog.waitFor()
+    await area.waitFor()
+    await page.locator('feedback-widget input[name=title]').fill('從選單回報')
+    await page.locator('feedback-widget input[name=consent]').check()
+    await page.locator('feedback-widget button[type=submit]').click()
+    await page.locator('feedback-widget .done').waitFor()
+    check('選擷圖時 payload.source = capture', (await received()).last.payload.source === 'capture')
+    check('沒有 issue 時成功畫面不顯示連結', (await page.locator('feedback-widget .done a').count()) === 0)
+    check('沒有 issue 時顯示「已送出回報」', (await page.locator('feedback-widget .done h3').textContent()).includes('已送出回報'))
+    await page.screenshot({ path: join(shots, '7-done-local.png') })
+    await page.locator('feedback-widget .done button').click()
+    await dialog.waitFor({ state: 'detached' })
+
+    // 選「上傳圖片」：格式不對要留在原畫面，選對了進光箱
+    await menu.click()
+    const picker = page.locator('feedback-widget .box input[type=file]')
+    await picker.setInputFiles({ name: 'fake.png', mimeType: 'image/png', buffer: Buffer.from('這不是圖片') })
+    await page.locator('feedback-widget .box .alert').waitFor()
+    check('上傳的不是圖片時留在選擇畫面並提示', (await dialog.count()) === 0)
+    await picker.setInputFiles(lastImage)
+    await dialog.waitFor()
+    await area.waitFor()
+    const recapture = page.locator('feedback-widget .imgbar .link', { hasText: '改回擷圖' })
+    check('選上傳後可以改用擷圖', await recapture.isVisible())
+    await page.locator('feedback-widget input[name=title]').fill('從選單上傳')
+    await page.locator('feedback-widget input[name=consent]').check()
+    await page.locator('feedback-widget button[type=submit]').click()
+    await page.locator('feedback-widget .done').waitFor()
+    check('選上傳時 payload.source = upload', (await received()).last.payload.source === 'upload')
+    await page.locator('feedback-widget .done button').click()
+    await dialog.waitFor({ state: 'detached' })
+
+    // 先上傳、進光箱後才改用擷圖：這時才擷取頁面
+    await menu.click()
+    await page.locator('feedback-widget .box input[type=file]').setInputFiles(lastImage)
+    await dialog.waitFor()
+    await recapture.click()
+    // 擷圖期間光箱會先收起來，擷完再回來
+    await page.locator('feedback-widget input[name=title]').waitFor()
+    check('改用擷圖後光箱回來、連結換成「改用上傳圖片」', !(await recapture.isVisible()) && (await page.locator('feedback-widget .imgbar .link', { hasText: '改用上傳圖片' }).isVisible()))
+    await page.locator('feedback-widget input[name=title]').fill('上傳後改擷圖')
+    await page.locator('feedback-widget input[name=consent]').check()
+    await page.locator('feedback-widget button[type=submit]').click()
+    await page.locator('feedback-widget .done').waitFor()
+    check('上傳後改擷圖時 payload.source = capture', (await received()).last.payload.source === 'capture')
+
+    await post('/_config', {})
+    await post('/_mode?local=0')
   }
 
   check('頁面沒有未捕捉的例外', pageErrors.length === 0, pageErrors.join(' | '))

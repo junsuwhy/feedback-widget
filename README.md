@@ -1,6 +1,6 @@
 # feedback-widget
 
-讓有管理權限的人在任何頁面「看到問題 → 截圖標註 → 一鍵開 GitHub issue」。規格與設計決策見 [`SPEC.md`](SPEC.md)。
+讓有管理權限的人在任何頁面「看到問題 → 截圖標註 → 一鍵開 GitHub issue」；也可以設定成只存在本站，不連 GitHub。規格與設計決策見 [`SPEC.md`](SPEC.md)。
 
 ## 目前做到哪裡
 
@@ -9,6 +9,7 @@
 | `widget/` 瀏覽器端（浮動按鈕、擷圖、標註、表單） | 可用 |
 | `php/core/` 框架無關的 PHP 核心 | 可用 |
 | `php/laravel/` Laravel adapter，**內嵌模式** | 可用 |
+| 選單觸發（`trigger: none` + `data-feedback-open`）、先選擷圖或上傳（`image_source: ask`）、只存在本站（`destination: local`） | 可用；本站的檢視頁面由宿主自己做 |
 | `php/laravel/` 中繼模式（簽 token、輸出 script） | 已寫好並有單元測試；中繼服務還沒做，無法端對端驗證 |
 | `relay/` Rust 中繼服務 | 尚未開始 |
 | 失敗重試、備份檔到期清除（M3），自動遮蔽、WordPress、Drupal（M4） | 尚未開始 |

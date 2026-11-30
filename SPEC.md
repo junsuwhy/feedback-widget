@@ -143,11 +143,14 @@ widget 開啟光箱時取得站台設定。
     { "id": "other", "label": { "zh-TW": "其他", "en": "Other" } }
   ],
   "allowUpload": true,
+  "imageSource": "capture",
   "maxImageBytes": 5242880,
   "maskSelectors": ["[data-feedback-mask]", ".rr-mask"],
   "ignoreSelectors": ["[data-feedback-ignore]", ".rr-block"]
 }
 ```
+
+- `imageSource`：`capture`（預設）按下去直接擷取目前畫面，光箱裡仍可改用上傳；`ask` 先顯示選擇畫面，讓使用者選「擷取目前畫面」或「上傳圖片」。`allowUpload` 為 `false` 時 `ask` 等同 `capture`。
 
 ### 5.3 `POST /v1/feedback`
 
@@ -194,6 +197,8 @@ widget 開啟光箱時取得站台設定。
 ```json
 { "id": "01JD…", "issue": { "number": 321, "url": "https://github.com/owner/repo/issues/321" } }
 ```
+
+站台設定為只存在本站（`destination = local`，見 §10）時不開 issue，`issue` 為 `null`，widget 的成功畫面只顯示「已送出回報」。
 
 錯誤回應一律：
 
@@ -259,6 +264,7 @@ FeedbackWidget.init({
   release: 'v2026.11.0',
   locale: 'zh-TW',
   position: 'bottom-right',                       // bottom-right | bottom-left
+  trigger: 'button',                              // button（浮動按鈕）| none（不顯示按鈕，由宿主的元素開啟）
   zIndex: 2147483000,
   maskSelectors: [],                              // 附加到站台預設清單
   ignoreSelectors: [],
@@ -267,6 +273,11 @@ FeedbackWidget.init({
 FeedbackWidget.destroy()
 FeedbackWidget.open()                             // 宿主可自訂觸發點
 ```
+
+宿主自己的觸發點有兩種寫法，`trigger` 是 `button` 或 `none` 都有效：
+
+- 在元素上加 `data-feedback-open`（例如選單裡的一個項目）。loader 在 `document` 上監聽點擊，之後才插入頁面的元素也有效；關閉光箱後焦點會回到該元素。widget 沒有 `init`（例如使用者沒有回報權限）時不攔截點擊，所以宿主應該只對有權限的人輸出這個元素。
+- 呼叫 `FeedbackWidget.open()`。
 
 ### 7.2 script 標籤簡寫（給 WordPress／Drupal 塞一行）
 
@@ -369,8 +380,8 @@ FeedbackWidget.open()                             // 宿主可自訂觸發點
 | `page_url` | text |  |
 | `payload_json` | text | 完整 payload（不含圖片） |
 | `image_url` | text | GitHub 附件網址，上傳成功後才有值 |
-| `image_backup_path` | text | 圖片備份檔路徑；開單成功或備份到期刪除後清空 |
-| `status` | text | `pending`／`created`／`failed` |
+| `image_backup_path` | text | 圖片在本機磁碟的路徑。`github`：備份檔，開單成功或備份到期刪除後清空；`local`：長期保存的圖片 |
+| `status` | text | `pending`／`created`／`failed`；只存在本站時為 `stored` |
 | `issue_number`、`issue_url` | int／text |  |
 | `attempts`、`last_error` | int／text | 重試用 |
 | `created_at`、`updated_at` | timestamp |  |
@@ -384,6 +395,8 @@ FeedbackWidget.open()                             // 宿主可自訂觸發點
 - 5 次都失敗後不再自動重試，備份檔留到收件滿 7 天（`backup_retention_days`，可設定）才刪除，供人工補救；紀錄維持 `failed`。
 - 備份檔位置：relay 放 `{data_dir}/pending/`；內嵌模式放宿主的私有磁碟（例如 Laravel `local` disk，不是 `public`）。一律不對外提供，檔名為 `{ULID}.{ext}`。
 - 系統裡因此只會留著「還沒成功送出」的圖片。
+
+**只存在本站（`destination = local`）**：站台可以設定成不連 GitHub。流程縮短為：收件 → 圖片存到長期保存的目錄（與備份檔分開，不受 `backup_retention_days` 影響）並寫入紀錄，狀態直接是 `stored`，不重試、不需要 repo 與 token。怎麼檢視這些紀錄由宿主決定（自己做後台頁面，圖片經宿主的權限檢查後輸出）；本專案目前不提供檢視介面。
 
 ## 11. 圖片附件（GitHub attachments）
 

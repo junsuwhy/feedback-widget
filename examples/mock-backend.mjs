@@ -7,6 +7,8 @@
 //
 // 收到的圖片存在 examples/.received/，可用 GET /_received 查看收到的 payload。
 // POST /_mode?status=502 可以讓下一次送出回指定的錯誤，用來看 widget 的錯誤處理。
+// POST /_mode?local=1 之後的送出回 `issue: null`（模擬 destination = local），local=0 還原。
+// POST /_config（JSON body）覆寫 /v1/config 的欄位，例如 {"imageSource":"ask"}；送 {} 還原。
 import { createServer } from 'node:http'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join, normalize } from 'node:path'
@@ -18,6 +20,8 @@ const received = join(here, '.received')
 const port = Number(process.argv[2] || process.env.PORT || 4000)
 const submissions = []
 let nextError = null
+let localMode = false
+let configOverrides = {}
 
 const CONFIG = {
   site: 'example',
@@ -27,6 +31,7 @@ const CONFIG = {
     { id: 'other', label: { 'zh-TW': '其他', en: 'Other' } },
   ],
   allowUpload: true,
+  imageSource: 'capture',
   maxImageBytes: 5 * 1024 * 1024,
   maskSelectors: [],
   ignoreSelectors: [],
@@ -89,7 +94,11 @@ function parseMultipart(buffer, contentType) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`)
 
-  if (url.pathname === '/v1/config') return json(res, 200, CONFIG)
+  if (url.pathname === '/v1/config') return json(res, 200, { ...CONFIG, ...configOverrides })
+  if (url.pathname === '/_config' && req.method === 'POST') {
+    configOverrides = JSON.parse((await readBody(req)).toString('utf8') || '{}')
+    return json(res, 200, { ...CONFIG, ...configOverrides })
+  }
 
   if (url.pathname === '/v1/feedback' && req.method === 'POST') {
     const parts = parseMultipart(await readBody(req), req.headers['content-type'] || '')
@@ -107,13 +116,14 @@ const server = createServer(async (req, res) => {
     writeFileSync(file, parts.image.data)
     submissions.push({ number, payload, image: { file, contentType: parts.image.contentType, bytes: parts.image.data.length }, headers: { authorization: req.headers.authorization, csrf: req.headers['x-csrf-token'] } })
     console.log(`收到回報 #${number}：${payload.title}（${parts.image.data.length} bytes → ${file}）`)
-    return json(res, 201, { id: `MOCK${number}`, issue: { number, url: `https://github.com/owner/repo/issues/${number}` } })
+    return json(res, 201, { id: `MOCK${number}`, issue: localMode ? null : { number, url: `https://github.com/owner/repo/issues/${number}` } })
   }
 
   if (url.pathname === '/_received') return json(res, 200, submissions)
   if (url.pathname === '/_mode' && req.method === 'POST') {
     nextError = Number(url.searchParams.get('status')) || null
-    return json(res, 200, { nextError })
+    if (url.searchParams.has('local')) localMode = url.searchParams.get('local') === '1'
+    return json(res, 200, { nextError, localMode })
   }
 
   // 靜態檔：/widget.js、/widget/* 來自 widget/dist，其餘來自 examples/plain-html

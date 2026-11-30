@@ -90,6 +90,17 @@ final class AssetsAndDirectiveTest extends TestCase
         self::assertStringContainsString('addEventListener("load"', $html);
         self::assertStringContainsString('FeedbackWidget.init(o)', $html);
         self::assertStringNotContainsString('ghp_test_secret', $html);
+        // 預設是浮動按鈕，不必輸出 trigger。
+        self::assertStringNotContainsString('"trigger"', $html);
+    }
+
+    public function testDirectiveCanHideTheFloatingButton(): void
+    {
+        config(['feedback-widget.trigger' => 'none']);
+        $this->actingAs($this->admin());
+        $this->startSession();
+
+        self::assertStringContainsString('"trigger":"none"', Blade::render('@feedbackWidget'));
     }
 
     public function testDirectiveEscapesScriptBreakingValues(): void

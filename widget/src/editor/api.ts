@@ -70,6 +70,7 @@ export async function fetchConfig(options: InitOptions): Promise<SiteConfig> {
     site: raw.site ?? options.site ?? '',
     types: Array.isArray(raw.types) ? raw.types : [],
     allowUpload: raw.allowUpload !== false,
+    imageSource: raw.imageSource === 'ask' ? 'ask' : 'capture',
     maxImageBytes: raw.maxImageBytes || 5 * 1024 * 1024,
     maskSelectors: raw.maskSelectors ?? [],
     ignoreSelectors: raw.ignoreSelectors ?? [],

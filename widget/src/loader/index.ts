@@ -1,4 +1,4 @@
-// loader：浮動按鈕與公開 API。editor 在按下按鈕時才動態載入。
+// loader：浮動按鈕（或宿主自己的觸發元素）與公開 API。editor 在按下按鈕時才動態載入。
 // 這支檔案要保持很小（目標 < 5 KB gzip），不要引入擷圖或標註相關的東西。
 import type { ConsoleErrorEntry, EditorModule, InitOptions, Locale } from '../shared/types'
 import { isoWithOffset } from '../shared/time'
@@ -62,6 +62,8 @@ const LABELS: Record<Locale, { open: string; loading: string; failed: string }> 
   en: { open: 'Report an issue', loading: 'Preparing…', failed: 'Could not load the feedback tool. Try again.' },
 }
 
+const OPEN_ATTR = 'data-feedback-open'
+
 const BUTTON_CSS = `
 :host{all:initial;position:fixed;inset:0;pointer-events:none;font-family:system-ui,-apple-system,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
 .fab{pointer-events:auto;position:absolute;bottom:20px;width:48px;height:48px;border-radius:50%;border:0;padding:0;cursor:pointer;background:#1f2430;color:#fff;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.25),0 8px 24px rgba(0,0,0,.18);transition:transform .15s ease,background .15s ease}
@@ -73,6 +75,8 @@ const BUTTON_CSS = `
 .fab[disabled] svg{animation:spin 1s linear infinite}
 .tip{pointer-events:none;position:absolute;bottom:30px;white-space:nowrap;background:#1f2430;color:#fff;font-size:13px;line-height:1;padding:8px 10px;border-radius:6px;opacity:0;transition:opacity .15s}
 .tip.right{right:78px}.tip.left{left:78px}
+.tip.solo.right{right:20px}.tip.solo.left{left:20px}
+[hidden]{display:none!important}
 .fab:hover+.tip,.fab:focus-visible+.tip,.tip.show{opacity:1}
 .tip.error{background:#b3261e}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -97,6 +101,12 @@ interface State {
   root: ShadowRoot
   fab: HTMLButtonElement
   tip: HTMLElement
+  /** trigger = none 時沒有浮動按鈕，fab 一直是隱藏的。 */
+  showFab: boolean
+  /** 這次是從哪個元素開啟的（宿主的選單項目等），關閉後把焦點還給它。 */
+  opener: HTMLElement | null
+  /** 開啟光箱前頁面的 overflow；光箱還開著就被 destroy 時用來解除捲動鎖。 */
+  pageOverflow: string
   busy: boolean
   editorOpen: boolean
 }
@@ -124,16 +134,20 @@ function setBusy(s: State, busy: boolean): void {
   s.tip.textContent = label
   s.tip.classList.remove('error')
   s.tip.classList.toggle('show', busy)
+  if (busy) s.opener?.setAttribute('aria-busy', 'true')
+  else s.opener?.removeAttribute('aria-busy')
 }
 
-async function open(): Promise<void> {
+async function open(opener?: unknown): Promise<void> {
   const s = state
   if (!s || s.busy || s.editorOpen) return
+  s.opener = opener instanceof HTMLElement ? opener : null
   setBusy(s, true)
   try {
     const editor = await loadEditor()
     if (state !== s) return
     s.editorOpen = true
+    s.pageOverflow = document.documentElement.style.overflow
     await editor.open({
       options: s.options,
       locale: s.locale,
@@ -141,19 +155,23 @@ async function open(): Promise<void> {
       host: s.host,
       consoleErrors: () => consoleErrors.slice(),
       version: __WIDGET_VERSION__,
+      // 光箱一出現就收掉「準備中」並藏起按鈕（選圖片來源時 editor.open 還沒 resolve）
+      onShown: () => {
+        setBusy(s, false)
+        s.fab.hidden = true
+        s.tip.hidden = true
+      },
       onClose: () => {
         s.editorOpen = false
-        s.fab.hidden = false
+        s.fab.hidden = !s.showFab
         s.tip.hidden = false
-        s.fab.focus()
+        if (s.opener?.isConnected) s.opener.focus()
+        else if (s.showFab) s.fab.focus()
+        s.opener = null
       },
     })
-    // editor.open 在光箱顯示後 resolve；光箱開著的期間把按鈕藏起來
+    // 擷圖失敗又不能上傳等情況下，光箱可能沒出現過就結束了
     setBusy(s, false)
-    if (s.editorOpen) {
-      s.fab.hidden = true
-      s.tip.hidden = true
-    }
   } catch (err) {
     originalConsoleError.call(console, '[feedback-widget]', err)
     s.editorOpen = false
@@ -174,6 +192,7 @@ function init(options: InitOptions): void {
   host.style.zIndex = String(options.zIndex ?? 2147483000)
   const root = host.attachShadow({ mode: 'open' })
   const side = options.position === 'bottom-left' ? 'left' : 'right'
+  const showFab = options.trigger !== 'none'
 
   const style = document.createElement('style')
   style.textContent = BUTTON_CSS
@@ -182,11 +201,12 @@ function init(options: InitOptions): void {
   fab.className = `fab ${side}`
   fab.part.add('button')
   const tip = document.createElement('div')
-  tip.className = `tip ${side}`
+  tip.className = `tip ${side}${showFab ? '' : ' solo'}`
+  fab.hidden = !showFab
   tip.setAttribute('role', 'status')
   root.append(style, fab, tip)
 
-  state = { options, locale: resolveLocale(options.locale), host, root, fab, tip, busy: false, editorOpen: false }
+  state = { options, locale: resolveLocale(options.locale), host, root, fab, tip, showFab, opener: null, pageOverflow: '', busy: false, editorOpen: false }
   setBusy(state, false)
   fab.addEventListener('click', () => void open())
   document.body.appendChild(host)
@@ -194,6 +214,8 @@ function init(options: InitOptions): void {
 
 function destroy(): void {
   if (!state) return
+  // 光箱跟著 host 一起移除，它鎖住的頁面捲動要在這裡還原
+  if (state.editorOpen) document.documentElement.style.overflow = state.pageOverflow
   state.host.remove()
   state = null
 }
@@ -202,7 +224,17 @@ if (!customElements.get(TAG)) {
   customElements.define(TAG, class extends HTMLElement {})
 }
 
-const api = { init, destroy, open, version: __WIDGET_VERSION__ }
+// 宿主自己的觸發元素：任何帶 data-feedback-open 的元素（選單項目、頁尾連結…）。
+// 掛在 document 上，所以之後才插入或被前端框架換掉的元素也有效；widget 沒有 init 時不攔截。
+document.addEventListener('click', (ev) => {
+  if (!state || !(ev.target instanceof Element)) return
+  const el = ev.target.closest(`[${OPEN_ATTR}]`)
+  if (!el) return
+  ev.preventDefault()
+  void open(el)
+})
+
+const api = { init, destroy, open: (opener?: unknown) => open(opener), version: __WIDGET_VERSION__ }
 ;(window as unknown as { FeedbackWidget: typeof api }).FeedbackWidget = api
 
 // ---------------------------------------------------------------- script 標籤簡寫（SPEC §7.2）
@@ -219,6 +251,7 @@ if (script && script.dataset.autoInit !== undefined && script.dataset.endpoint) 
       locale: d.locale,
       credentials: d.credentials as RequestCredentials | undefined,
       position: d.position as InitOptions['position'],
+      trigger: d.trigger as InitOptions['trigger'],
       zIndex: d.zIndex ? Number(d.zIndex) : undefined,
       maskSelectors: list(d.maskSelectors),
       ignoreSelectors: list(d.ignoreSelectors),

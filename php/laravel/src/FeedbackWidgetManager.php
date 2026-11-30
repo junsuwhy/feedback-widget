@@ -120,6 +120,7 @@ class FeedbackWidgetManager
             'release' => $this->config('release'),
             'locale' => $this->config('locale') ?? str_replace('_', '-', $this->app->getLocale()),
             'position' => $this->config('position'),
+            'trigger' => $this->config('trigger') === 'none' ? 'none' : null,
         ], static fn ($v) => $v !== null && $v !== '');
 
         if ($this->mode() === 'relay') {

@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\Storage;
 /**
  * `POST {prefix}/v1/feedback`（SPEC §5.3、§10）：
  * 收件 → 備份圖片並寫 pending → 上傳附件 → 開 issue → created。
+ * destination = local 時只到「存圖片並寫入紀錄」為止（狀態 stored），回應的 issue 為 null。
  */
 final class FeedbackController
 {
@@ -57,7 +58,8 @@ final class FeedbackController
         $bytes = $this->readImage($request, $config->maxImageBytes);
         $image = ImageInspector::inspect($bytes, $config->maxImageBytes);
 
-        if ($config->repo === '' || (string) config('feedback-widget.github.token') === '') {
+        $local = $config->storesLocally();
+        if (! $local && ($config->repo === '' || (string) config('feedback-widget.github.token') === '')) {
             throw FeedbackException::githubFailed('尚未設定 GitHub repo 或 token');
         }
 
@@ -66,7 +68,10 @@ final class FeedbackController
         }
 
         $id = Ulid::generate();
-        $path = trim((string) config('feedback-widget.backup_dir', 'feedback-widget/pending'), '/') . '/' . $id . '.' . $image->extension;
+        $dir = $local
+            ? (string) config('feedback-widget.image_dir', 'feedback-widget/images')
+            : (string) config('feedback-widget.backup_dir', 'feedback-widget/pending');
+        $path = trim($dir, '/') . '/' . $id . '.' . $image->extension;
         Storage::disk(config('feedback-widget.backup_disk', 'local'))->put($path, $bytes);
 
         $submission = Submission::query()->create([
@@ -80,8 +85,12 @@ final class FeedbackController
             'page_url' => $payload['page']['url'],
             'payload_json' => $payload,
             'image_backup_path' => $path,
-            'status' => Submission::STATUS_PENDING,
+            'status' => $local ? Submission::STATUS_STORED : Submission::STATUS_PENDING,
         ]);
+
+        if ($local) {
+            return new JsonResponse(['id' => $id, 'issue' => null], 201);
+        }
 
         $issue = app(SubmissionProcessor::class)->process($store->toRecord($submission));
 

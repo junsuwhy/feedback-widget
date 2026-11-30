@@ -30,7 +30,7 @@
 <body>
 <header>
   <strong>範例工作室後台</strong>
-  <nav><span>訂單</span><span>課程</span><span>會員</span><span>報表</span></nav>
+  <nav><span>訂單</span><span>課程</span><span>會員</span><span>報表</span><a href="#" data-feedback-open style="color:inherit">回報問題</a></nav>
 </header>
 <main>
   <h1>訂單管理</h1>
@@ -63,7 +63,7 @@
     <p class="note">這一塊加了 <code>data-feedback-ignore</code>，不會出現在擷圖裡。</p>
   </section>
 
-  <p class="note">右下角的按鈕就是 feedback-widget。往下捲再按，擷到的是目前看到的範圍。</p>
+  <p class="note">右下角的按鈕就是 feedback-widget；上方選單的「回報問題」加了 <code>data-feedback-open</code>，也能開啟（搭配 <code>trigger: 'none'</code> 可以只留選單、不顯示浮動按鈕）。往下捲再按，擷到的是目前看到的範圍。</p>
   <div class="filler">（撐高頁面，用來測試捲動後擷圖）</div>
 </main>
 

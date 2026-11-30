@@ -1,4 +1,4 @@
-// editor：擷圖 → 光箱（標註＋表單）→ 送出。由 loader 在按下按鈕時動態載入。
+// editor：（選圖片來源 →）擷圖或上傳 → 光箱（標註＋表單）→ 送出。由 loader 在按下按鈕時動態載入。
 import type { EditorContext, SiteConfig, SubmitResult } from '../shared/types'
 import { ApiError, NetworkError, fetchConfig, submitFeedback } from './api'
 import { createAnnotator, type Annotator } from './annotate'
@@ -22,6 +22,10 @@ const DEFAULT_IGNORE = ['[data-feedback-ignore]', '.rr-block', '[data-sentry-blo
 
 const ICON_X =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+const ICON_CAMERA =
+  '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>'
+const ICON_UPLOAD =
+  '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg>'
 const ICON_CHECK =
   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>'
 
@@ -59,7 +63,10 @@ export async function open(ctx: EditorContext): Promise<void> {
     overlay.remove()
     ctx.onClose()
   }
+  let shown = false
   const show = () => {
+    if (!shown) ctx.onShown()
+    shown = true
     overlay.hidden = false
     document.documentElement.style.overflow = 'hidden'
   }
@@ -84,23 +91,42 @@ export async function open(ctx: EditorContext): Promise<void> {
     }
   }
 
-  // ---- 2. 擷圖（光箱還沒顯示，畫面上只有被排除的浮動按鈕）
+  // ---- 2. 圖片：直接擷圖，或先讓使用者選「擷取畫面／上傳圖片」
   const hideSelectors = [...DEFAULT_MASK, ...DEFAULT_IGNORE, ...config.maskSelectors, ...config.ignoreSelectors, ...(ctx.options.maskSelectors ?? []), ...(ctx.options.ignoreSelectors ?? [])]
-  let captured: HTMLImageElement | null = null
-  try {
-    const canvas = await captureViewport({ hideSelectors: [...new Set(hideSelectors)] })
-    captured = await loadImage(canvas.toDataURL('image/png'))
-  } catch (err) {
-    console.warn('[feedback-widget] capture failed', err)
+  // 擷圖時光箱要收起來並還原捲軸，畫面才和使用者按下去之前一樣。失敗回 null。
+  const capture = async (): Promise<HTMLImageElement | null> => {
+    if (!overlay.hidden) {
+      overlay.hidden = true
+      document.documentElement.style.overflow = previousOverflow
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    }
+    try {
+      const canvas = await captureViewport({ hideSelectors: [...new Set(hideSelectors)] })
+      return await loadImage(canvas.toDataURL('image/png'))
+    } catch (err) {
+      console.warn('[feedback-widget] capture failed', err)
+      return null
+    }
   }
 
-  if (!captured && !config.allowUpload) {
+  let captured: HTMLImageElement | null = null
+  let uploaded: PickedImage | null = null
+  if (config.imageSource === 'ask' && config.allowUpload) {
+    const choice = await chooseSource(overlay, show, m)
+    if (choice === null) return close()
+    if (choice === 'capture') captured = await capture()
+    else uploaded = choice
+  } else {
+    captured = await capture()
+  }
+
+  if (!captured && !uploaded && !config.allowUpload) {
     await messageBox(overlay, show, m.captureFailed, m, false)
     return close()
   }
 
   // ---- 3. 光箱
-  buildDialog({ ctx, m, config, overlay, captured, page, consoleErrors, env: await envPromise, close })
+  buildDialog({ ctx, m, config, overlay, captured, uploaded, capture, show, page, consoleErrors, env: await envPromise, close })
   show()
   ;(overlay.querySelector('input[name=title]') as HTMLInputElement | null)?.focus()
 }
@@ -115,6 +141,81 @@ function messageBox(overlay: HTMLElement, show: () => void, text: string, m: Mes
     overlay.replaceChildren(h('div', { class: 'box', role: 'alert' }, h('p', {}, text), h('div', { class: 'row' }, cancel, ...(canRetry ? [retry] : []))))
     show()
     ;(canRetry ? retry : cancel).focus()
+  })
+}
+
+interface PickedImage {
+  img: HTMLImageElement
+  /** 用完要 revoke 的 object URL。 */
+  url: string
+}
+
+/** 讀使用者選的檔案；不是 PNG／JPEG／WebP 或載入失敗回 null。 */
+async function readPickedFile(file: File): Promise<PickedImage | null> {
+  if (!(await sniffImageType(file))) return null
+  const url = URL.createObjectURL(file)
+  try {
+    return { img: await loadImage(url), url }
+  } catch {
+    URL.revokeObjectURL(url)
+    return null
+  }
+}
+
+/** 起始畫面：選「擷取目前畫面」或「上傳圖片」。回傳 null 代表取消。 */
+function chooseSource(overlay: HTMLElement, show: () => void, m: Messages): Promise<'capture' | PickedImage | null> {
+  return new Promise((resolve) => {
+    const choice = (icon: string, title: string, hint: string, name: string) => {
+      const button = h('button', { type: 'button', class: 'choice', 'data-source': name })
+      button.innerHTML = icon
+      button.append(h('strong', {}, title), h('span', {}, hint))
+      return button
+    }
+    const captureBtn = choice(ICON_CAMERA, m.sourceCapture, m.sourceCaptureHint, 'capture')
+    const uploadBtn = choice(ICON_UPLOAD, m.sourceUpload, m.sourceUploadHint, 'upload')
+    const fileInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true })
+    const alert = h('p', { class: 'alert', role: 'alert', hidden: true })
+    const cancel = h('button', { type: 'button', class: 'btn' }, m.cancel)
+
+    const finish = (value: 'capture' | PickedImage | null) => {
+      overlay.removeEventListener('keydown', onKeydown)
+      resolve(value)
+    }
+    function onKeydown(ev: KeyboardEvent): void {
+      if (ev.key === 'Escape') {
+        ev.preventDefault()
+        finish(null)
+      }
+      ev.stopPropagation()
+    }
+
+    captureBtn.addEventListener('click', () => finish('capture'))
+    uploadBtn.addEventListener('click', () => fileInput.click())
+    cancel.addEventListener('click', () => finish(null))
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files?.[0]
+      fileInput.value = ''
+      if (!file) return
+      const picked = await readPickedFile(file)
+      if (picked) return finish(picked)
+      alert.textContent = m.uploadInvalid
+      alert.hidden = false
+    })
+    overlay.addEventListener('keydown', onKeydown)
+
+    overlay.replaceChildren(
+      h(
+        'div',
+        { class: 'box wide', role: 'group', 'aria-labelledby': 'fw-source-title' },
+        h('h2', { id: 'fw-source-title' }, m.sourceQuestion),
+        h('div', { class: 'choices' }, captureBtn, uploadBtn),
+        alert,
+        h('div', { class: 'row' }, cancel),
+        fileInput,
+      ),
+    )
+    show()
+    captureBtn.focus()
   })
 }
 
@@ -137,6 +238,10 @@ interface DialogInput {
   config: SiteConfig
   overlay: HTMLElement
   captured: HTMLImageElement | null
+  /** 起始畫面就選了上傳的圖片。 */
+  uploaded: PickedImage | null
+  capture: () => Promise<HTMLImageElement | null>
+  show: () => void
   page: PageInfo
   consoleErrors: unknown[]
   env: EnvData
@@ -144,12 +249,13 @@ interface DialogInput {
 }
 
 function buildDialog(input: DialogInput): void {
-  const { ctx, m, config, overlay, captured, page, consoleErrors, env, close } = input
+  const { ctx, m, config, overlay, uploaded, capture, show, page, consoleErrors, env, close } = input
+  let captured = input.captured
   let source: 'capture' | 'upload' = 'capture'
   let hasImage = false
   let submitting = false
   let finished = false
-  let objectUrl: string | null = null
+  let objectUrl: string | null = uploaded?.url ?? null
 
   // ---------------------------------------------------------------- 左側
   const annotator: Annotator = createAnnotator(m)
@@ -167,10 +273,13 @@ function buildDialog(input: DialogInput): void {
     annotator.element.hidden = false
     empty.hidden = true
     uploadLink.hidden = !config.allowUpload
-    recaptureLink.hidden = !(from === 'upload' && captured)
+    // 上傳的圖一律可以改回擷圖；還沒擷過（起始畫面選了上傳）就在按下去時才擷。
+    recaptureLink.hidden = from !== 'upload'
   }
 
-  if (captured) {
+  if (uploaded) {
+    showImage(uploaded.img, 'upload')
+  } else if (captured) {
     showImage(captured, 'capture')
   } else {
     // 擷圖失敗但允許上傳：左側只剩一顆選圖按鈕
@@ -182,23 +291,27 @@ function buildDialog(input: DialogInput): void {
   }
 
   uploadLink.addEventListener('click', () => fileInput.click())
-  recaptureLink.addEventListener('click', () => captured && showImage(captured, 'capture'))
+  recaptureLink.addEventListener('click', async () => {
+    if (submitting) return
+    if (!captured) {
+      captured = await capture()
+      show()
+    }
+    if (!captured) return showAlert(m.captureFailed)
+    showImage(captured, 'capture')
+    showAlert('')
+  })
   fileInput.addEventListener('change', async () => {
     const file = fileInput.files?.[0]
     fileInput.value = ''
     if (!file) return
-    if (!(await sniffImageType(file))) return showAlert(m.uploadInvalid)
-    try {
-      const url = URL.createObjectURL(file)
-      const img = await loadImage(url)
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-      objectUrl = url
-      imgbar.hidden = false
-      showImage(img, 'upload')
-      showAlert('')
-    } catch {
-      showAlert(m.uploadInvalid)
-    }
+    const picked = await readPickedFile(file)
+    if (!picked) return showAlert(m.uploadInvalid)
+    if (objectUrl) URL.revokeObjectURL(objectUrl)
+    objectUrl = picked.url
+    imgbar.hidden = false
+    showImage(picked.img, 'upload')
+    showAlert('')
   })
 
   // ---------------------------------------------------------------- 右側表單
@@ -309,13 +422,16 @@ function buildDialog(input: DialogInput): void {
 
   function showDone(result: SubmitResult): void {
     finished = true
-    const link = h('a', { href: result.issue.url, target: '_blank', rel: 'noopener noreferrer' }, m.doneLink(result.issue.number))
+    // 只存在本站（destination = local）時沒有 issue 可以連
+    const detail = result.issue
+      ? h('a', { href: result.issue.url, target: '_blank', rel: 'noopener noreferrer' }, m.doneLink(result.issue.number))
+      : h('p', {}, m.doneNoteLocal)
     const ok = h('button', { type: 'button', class: 'btn primary' }, m.doneClose)
     ok.addEventListener('click', teardown)
     const heading = h('h3', {})
     heading.innerHTML = ICON_CHECK
-    heading.append(m.doneTitle)
-    side.replaceChildren(h('div', { class: 'done', role: 'status' }, heading, link, ok))
+    heading.append(result.issue ? m.doneTitle : m.doneTitleLocal)
+    side.replaceChildren(h('div', { class: 'done', role: 'status' }, heading, detail, ok))
     annotator.setDisabled(true)
     imgbar.hidden = true
     ok.focus()

@@ -83,10 +83,22 @@ input[type=text]:focus-visible,textarea:focus-visible{outline:2px solid var(--ac
 .done{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:28px 18px}
 .done h3{margin:0;font-size:18px;display:flex;align-items:center;gap:8px}
 .done h3 svg{width:22px;height:22px;color:var(--ok)}
+.done p{margin:0;color:var(--ink-2)}
 .done a{color:var(--accent);font-weight:600}
 .box{background:var(--surface);border-radius:14px;padding:28px 32px;max-width:420px;text-align:center;box-shadow:0 24px 80px rgba(0,0,0,.45)}
 .box p{margin:0 0 16px}
 .box .row{display:flex;gap:8px;justify-content:center}
+.box.wide{max-width:560px;width:calc(100vw - 32px)}
+.box h2{margin:0 0 18px;font-size:16px;font-weight:650}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.choice{font:inherit;color:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px 14px;border:1px solid #b9bdc8;border-radius:var(--radius);background:var(--surface);cursor:pointer}
+.choice:hover{border-color:var(--accent);background:var(--surface-2)}
+.choice:focus-visible{outline:2px solid #7aa2ff;outline-offset:2px}
+.choice svg{width:28px;height:28px;color:var(--accent)}
+.choice strong{font-size:15px}
+.choice span{font-size:13px;color:var(--ink-2)}
+.box .alert{margin-bottom:14px;text-align:left}
+@media (max-width:480px){.choices{grid-template-columns:1fr}}
 [hidden]{display:none!important}
 
 @media (max-width:860px){

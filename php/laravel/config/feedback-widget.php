@@ -28,8 +28,14 @@ return [
     // 也可以改用 FeedbackWidget::authorizeUsing(fn ($user, $request) => ...) 覆寫。
     'ability' => 'feedback-widget.submit',
 
+    // 回報送去哪裡。
+    // github：上傳圖片並開 GitHub issue（需要下方的 repo 與 token）。
+    // local：只存在本站的 feedback_submissions 資料表與圖片目錄，不連 GitHub；
+    //        由本站自己做頁面來看（見 README「只存在本站」）。
+    'destination' => env('FEEDBACK_DESTINATION', 'github'),
+
     /*
-     | GitHub
+     | GitHub（destination = github 才需要）
      */
     'repo' => env('FEEDBACK_GITHUB_REPO'), // owner/repo
 
@@ -59,6 +65,9 @@ return [
      | 圖片與限流
      */
     'allow_upload' => true,
+    // capture：按下去直接擷取目前畫面（之後仍可改用上傳）。
+    // ask：先讓使用者選「擷取目前畫面」或「上傳圖片」；allow_upload 為 false 時等同 capture。
+    'image_source' => 'capture',
     // 注意 php.ini 的 upload_max_filesize／post_max_size 也要大於這個值。
     'max_image_bytes' => 5 * 1024 * 1024,
     'rate_limit_per_minute' => 5,
@@ -67,6 +76,8 @@ return [
     'backup_disk' => 'local',
     'backup_dir' => 'feedback-widget/pending',
     'backup_retention_days' => 7,
+    // destination = local 時圖片長期保存的目錄（同一個 backup_disk），不受 backup_retention_days 影響。
+    'image_dir' => 'feedback-widget/images',
 
     /*
      | 個資遮蔽 selector（SPEC §9）。附加在預設清單之後；
@@ -83,6 +94,9 @@ return [
     'locale' => null,
     'release' => env('FEEDBACK_RELEASE'),
     'position' => 'bottom-right',
+    // button：顯示浮動按鈕。
+    // none：不顯示按鈕，由本站自己的元素開啟（加上 data-feedback-open 屬性，例如選單裡的一個項目）。
+    'trigger' => 'button',
 
     // widget 靜態檔的位置；null 時用套件內建的 resources/widget。
     'assets_path' => null,

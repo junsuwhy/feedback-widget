@@ -52,6 +52,7 @@ final class ConfigEndpointTest extends TestCase
 
         $response->assertJsonPath('site', 'example-studio')
             ->assertJsonPath('allowUpload', true)
+            ->assertJsonPath('imageSource', 'capture')
             ->assertJsonPath('maxImageBytes', 5242880)
             ->assertJsonPath('types.0', ['id' => 'bug', 'label' => ['zh-TW' => '錯誤', 'en' => 'Bug']])
             ->assertJsonCount(3, 'types');
@@ -64,6 +65,17 @@ final class ConfigEndpointTest extends TestCase
         self::assertStringNotContainsString('ghp_test_secret', $response->getContent());
         self::assertStringNotContainsString('owner/repo', $response->getContent());
         self::assertStringNotContainsString('github_label', $response->getContent());
+    }
+
+    public function testImageSourceCanBeSetToAsk(): void
+    {
+        config(['feedback-widget.image_source' => 'ask', 'feedback-widget.destination' => 'local']);
+
+        $response = $this->actingAs($this->admin())->getJson('/_feedback/v1/config')->assertOk();
+
+        $response->assertJsonPath('imageSource', 'ask');
+        // 送出目的地是伺服器端的事，不告訴瀏覽器。
+        self::assertArrayNotHasKey('destination', $response->json());
     }
 
     public function testDefaultSelectorsCanBeDisabled(): void

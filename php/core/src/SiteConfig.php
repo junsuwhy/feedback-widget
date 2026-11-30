@@ -9,6 +9,14 @@ namespace FeedbackWidget\Core;
  */
 final class SiteConfig
 {
+    /** 回報送去哪裡：開成 GitHub issue，或只存在宿主自己的資料庫。 */
+    public const DESTINATION_GITHUB = 'github';
+    public const DESTINATION_LOCAL = 'local';
+
+    /** 圖片來源：按下去直接擷圖，或先讓使用者選「擷取畫面／上傳圖片」。 */
+    public const IMAGE_SOURCE_CAPTURE = 'capture';
+    public const IMAGE_SOURCE_ASK = 'ask';
+
     /**
      * @param list<array{id: string, label: array<string, string>, github_label: ?string}> $types
      * @param list<string> $labels
@@ -27,7 +35,15 @@ final class SiteConfig
         public readonly array $maskSelectors = Selectors::DEFAULT_MASK,
         public readonly array $ignoreSelectors = Selectors::DEFAULT_IGNORE,
         public readonly string $issueLocale = 'zh-TW',
+        public readonly string $destination = self::DESTINATION_GITHUB,
+        public readonly string $imageSource = self::IMAGE_SOURCE_CAPTURE,
     ) {
+        if (! in_array($destination, [self::DESTINATION_GITHUB, self::DESTINATION_LOCAL], true)) {
+            throw new \InvalidArgumentException('destination 只能是 github 或 local');
+        }
+        if (! in_array($imageSource, [self::IMAGE_SOURCE_CAPTURE, self::IMAGE_SOURCE_ASK], true)) {
+            throw new \InvalidArgumentException('image_source 只能是 capture 或 ask');
+        }
         if (preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]*$/', $site) !== 1) {
             throw new \InvalidArgumentException('site 代號只能包含英數、底線與連字號');
         }
@@ -80,7 +96,15 @@ final class SiteConfig
             maskSelectors: Selectors::merge(Selectors::DEFAULT_MASK, (array) $get('mask_selectors', []), $useDefaults),
             ignoreSelectors: Selectors::merge(Selectors::DEFAULT_IGNORE, (array) $get('ignore_selectors', []), $useDefaults),
             issueLocale: (string) $get('issue_locale', 'zh-TW'),
+            destination: (string) ($get('destination') ?? self::DESTINATION_GITHUB),
+            imageSource: (string) ($get('image_source') ?? self::IMAGE_SOURCE_CAPTURE),
         );
+    }
+
+    /** 只存在宿主自己的資料庫，不上傳附件、不開 issue。 */
+    public function storesLocally(): bool
+    {
+        return $this->destination === self::DESTINATION_LOCAL;
     }
 
     /** @return array{id: string, label: array<string, string>, github_label: ?string}|null */
@@ -129,6 +153,7 @@ final class SiteConfig
                 $this->types,
             ),
             'allowUpload' => $this->allowUpload,
+            'imageSource' => $this->imageSource,
             'maxImageBytes' => $this->maxImageBytes,
             'maskSelectors' => $this->maskSelectors,
             'ignoreSelectors' => $this->ignoreSelectors,

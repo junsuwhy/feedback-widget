@@ -71,6 +71,47 @@ FeedbackWidget::authorizeUsing(fn ($user, $request) => $user->hasRole('admin'));
 
 沒有權限的人這一行不會輸出任何東西；API 端每個請求也會再判斷一次。
 
+### 按鈕放在選單裡
+
+不想要右下角的浮動按鈕時，把 `config/feedback-widget.php` 的 `trigger` 設為 `none`，
+然後在自己的選單項目加上 `data-feedback-open`。`@feedbackWidget` 仍然要放在 layout 裡（它負責載入 widget）。
+
+```blade
+@if (FeedbackWidget::canSubmit())
+    <a href="#" data-feedback-open>回報問題</a>
+@endif
+```
+
+沒有回報權限的人頁面上不會有 widget，這個連結按了沒有作用，所以要用 `FeedbackWidget::canSubmit()` 包起來。
+
+### 先選擷圖或上傳
+
+`image_source` 預設是 `capture`：按下去直接擷取目前畫面，進光箱後仍可改用上傳。
+設為 `ask` 會先顯示選擇畫面，讓使用者選「擷取目前畫面」或「上傳圖片」。
+
+### 只存在本站
+
+`destination` 預設是 `github`。設為 `local`（或 `.env` 的 `FEEDBACK_DESTINATION=local`）後不連 GitHub，
+不需要 `FEEDBACK_GITHUB_REPO` 與 `FEEDBACK_GITHUB_TOKEN`：回報寫進 `feedback_submissions`（`status = stored`），
+圖片長期存在 `backup_disk` 的 `image_dir`（預設 `feedback-widget/images`）。
+
+套件不提供檢視頁面，請在本站自己做，用 `FeedbackWidget\Laravel\Models\Submission` 讀資料：
+
+```php
+use FeedbackWidget\Laravel\Models\Submission;
+
+$submissions = Submission::query()->where('status', Submission::STATUS_STORED)->latest()->paginate(20);
+
+// 圖片在不對外的磁碟上，要經過本站自己的權限檢查再輸出：
+Route::get('/admin/feedback/{submission}/image', function (Submission $submission) {
+    abort_unless($submission->hasImage(), 404);
+
+    return response($submission->imageContents(), 200, ['Content-Type' => $submission->imageMimeType()]);
+})->middleware(['auth', 'can:view-feedback']);
+```
+
+`title`、`type`、`page_url`、`reporter_name` 是獨立欄位；描述、瀏覽器環境、console error 在 `payload_json`（已轉成陣列）。
+
 ### 回報人資料
 
 預設取 `$user->getAuthIdentifier()`、`$user->name`、`$user->email`。欄位不同時：

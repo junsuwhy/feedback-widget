@@ -17,6 +17,11 @@ export interface InitOptions {
   release?: string
   locale?: string
   position?: 'bottom-right' | 'bottom-left'
+  /**
+   * `button`（預設）：顯示浮動按鈕。
+   * `none`：不顯示按鈕，由宿主自己的元素開啟——加上 `data-feedback-open` 屬性，或呼叫 `FeedbackWidget.open()`。
+   */
+  trigger?: 'button' | 'none'
   zIndex?: number
   /** 附加到站台預設清單。 */
   maskSelectors?: string[]
@@ -28,6 +33,8 @@ export interface SiteConfig {
   site: string
   types: Array<{ id: string; label: Record<string, string> }>
   allowUpload: boolean
+  /** `capture`：按下去直接擷圖。`ask`：先讓使用者選「擷取畫面」或「上傳圖片」（需要 allowUpload）。 */
+  imageSource: 'capture' | 'ask'
   maxImageBytes: number
   maskSelectors: string[]
   ignoreSelectors: string[]
@@ -35,7 +42,8 @@ export interface SiteConfig {
 
 export interface SubmitResult {
   id: string
-  issue: { number: number; url: string }
+  /** 站台設定為只存在本站（destination = local）時沒有 issue，值為 null。 */
+  issue: { number: number; url: string } | null
 }
 
 export interface ConsoleErrorEntry {
@@ -53,6 +61,8 @@ export interface EditorContext {
   host: HTMLElement
   consoleErrors: () => ConsoleErrorEntry[]
   version: string
+  /** 光箱（含設定載入失敗的訊息、圖片來源選擇）第一次顯示時呼叫，loader 用它收掉「準備中」。 */
+  onShown: () => void
   onClose: () => void
 }
 

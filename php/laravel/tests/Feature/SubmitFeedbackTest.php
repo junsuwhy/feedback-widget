@@ -248,6 +248,58 @@ final class SubmitFeedbackTest extends TestCase
         self::assertSame(0, Submission::query()->count());
     }
 
+    public function testLocalDestinationStoresWithoutCallingGitHub(): void
+    {
+        // 只存在本站時不需要 repo 與 token。
+        config(['feedback-widget.destination' => 'local', 'feedback-widget.repo' => null, 'feedback-widget.github.token' => null]);
+        $this->actingAs($this->admin());
+
+        $response = $this->submit()->assertStatus(201)->assertJsonPath('issue', null);
+
+        $id = $response->json('id');
+        $row = Submission::query()->findOrFail($id);
+        self::assertSame('stored', $row->status);
+        self::assertSame('報名表的日期欄位跑版', $row->title);
+        self::assertSame('王小明', $row->reporter_name);
+        self::assertNull($row->issue_number);
+        self::assertNull($row->image_url);
+        self::assertSame(0, $row->attempts);
+        self::assertSame("feedback-widget/images/{$id}.png", $row->image_backup_path);
+        self::assertSame(["feedback-widget/images/{$id}.png"], Storage::disk('local')->allFiles());
+        self::assertSame([], $this->github->requests);
+
+        // 宿主的檢視頁透過 model 讀圖。
+        self::assertTrue($row->hasImage());
+        self::assertSame($this->png(), $row->imageContents());
+        self::assertSame('image/png', $row->imageMimeType());
+    }
+
+    public function testLocalDestinationStillValidatesAndAuthorizes(): void
+    {
+        config(['feedback-widget.destination' => 'local']);
+
+        $this->actingAs($this->member());
+        $this->submit()->assertStatus(403);
+
+        $this->actingAs($this->admin());
+        $this->submit($this->payload(['consent' => false]))->assertStatus(422);
+        $this->submit(null, 'not an image')->assertStatus(422)->assertJsonPath('error.code', 'unsupported_image');
+        self::assertSame(0, Submission::query()->count());
+        self::assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function testImageHelpersReturnNullOnceTheIssueIsCreated(): void
+    {
+        $this->github->repo()->attachment()->issue();
+        $this->actingAs($this->admin());
+
+        $row = Submission::query()->findOrFail($this->submit()->assertStatus(201)->json('id'));
+
+        self::assertFalse($row->hasImage());
+        self::assertNull($row->imageContents());
+        self::assertNull($row->imageMimeType());
+    }
+
     public function testGitHubBaseUrlsComeFromConfig(): void
     {
         config([
